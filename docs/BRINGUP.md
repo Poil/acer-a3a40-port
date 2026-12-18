@@ -2,7 +2,7 @@
 
 Base: mt8163-dev/android_kernel_amazon_mt8163 `lineage-17.1` (Fire HD 8 douglas, 3.18.19), local branch `a3a40`
 in `../tools/kernel`. Toolchain: LineageOS aarch64-linux-android-4.9. Build: `make O=out-a3a40 a3a40_defconfig && make O=out-a3a40 -j20` (~1 min).
-Boot image: `scratchpad/scripts/mkboot_mtk.py` rebuilds the stock layout (v0 header, 512-byte MTK `KERNEL`/`ROOTFS` headers,
+Boot image: `scripts/mkboot_mtk.py` rebuilds the stock layout (v0 header, 512-byte MTK `KERNEL`/`ROOTFS` headers,
 Image.gz + appended DTB, stock cmdline `bootopt=64S3,32N2,64N2`). Tested with `fastboot boot` only (RAM, nothing flashed).
 Logs: stock Android `/proc/last_kmsg` after a *warm* reset (ram_console, 64 KB at 0x44400000) → `../logs/last_kmsg-vN.txt`.
 
@@ -23,20 +23,20 @@ Logs: stock Android `/proc/last_kmsg` after a *warm* reset (ram_console, 64 KB a
 | v14 | system_server runs, panic `mt65xx_led_set` → `i2c_smbus_read_byte_data(NULL)` | Acer DT `ti,lp8557-led` vs driver `ti,lp8557_led` → no client | add Acer compatible + NULL-safe I2C helpers (`leds/leds_drv.c`) |
 | v15 | **Android UI shown** (cryptfs "enter password"), audio beeps | keystore: `UREE_RegisterSharedmem ioctl ENOTTY`: Acer libtz_uree uses ioctl 'T' nr 6 (48-byte param = shm param + tag) | `MTEE_CMD_SHM_REG_WITH_TAG` → `tz_client_reg_sharedmem` (tag ignored) |
 | v16 | **Android 6 fully boots** on 3.18.19-a3a40: /data decrypted, `sys.boot_completed=1` | | |
-
-| v17 | **touchscreen works**, mapping validated (corners, centre, full swipe) | no Elan driver; vibr LDO off | new minimal driver `drivers/input/touchscreen/elan_a3a40.c` (no IAP/flash), DT `cap_touch@10` + `vtouch-supply = <vibr>` (2.8 V) |
+| v17 | **touchscreen driver works** (fw 0x1015 / id 0x0fcc, events), but taps land in the wrong place | no Elan driver; vibr LDO off | new minimal driver `drivers/input/touchscreen/elan_a3a40.c` (no IAP/flash), DT `cap_touch@10` + `vtouch-supply = <vibr>` (2.8 V) |
 | v18 | **touch validated by user** (nav buttons, touch indicator under finger) | v17 mapping was wrong: Android display is landscape by default (`SurfaceOrientation 1`), touch must be reported in panel portrait frame | defaults `swap_xy=0 invert_x=1` |
 | v19 (a3a40_debug without POWER_EXT) | adb came up (USB detected), then power-off, black screen. Stock reported battery 2 % afterwards | charger driver never bound: Acer DT `ti,bq24296` vs driver `ti,bq24297` → `chargin_hw_init_done` false, no charger type. Power-off most likely the low-battery shutdown (battery drained during the POWER_EXT sessions) | bq24296 compatible + i2c id; retest at > 30 % with `scripts/boot-and-capture.sh` |
 
-v17 status: display, GPU, audio card, touch, Wi-Fi iface (wlan0), USB/adb OK. Missing: sensors (0), cameras (0),
-battery/charger (debug `CONFIG_POWER_EXT`), Bluetooth untested.
+## Status (v18)
+
+Working: display, GPU, touch, audio card, USB/adb, /data decryption (stock Android 6 userspace).
+Not working yet: charger/battery (v18 still uses the debug `CONFIG_POWER_EXT`; v19 drops it), sensors (0), cameras (0).
+Untested: Wi-Fi connection (wlan0 exists), Bluetooth. Tracked in the GitHub issues of this repo.
 
 Other config: LCM `nt71397_wuxga_dsi_vdo_nt65902` (reconstructed driver), LCM 1920x1200, `CONFIG_ENABLE_BACKLIGHT_FACTOR` off
 (Amazon-only symbols).
 
-Stock Mali kernel driver = r7p0-02rel0 = the one built here (tree also has r20p0, unused). adbd cannot go root (user build).
-Logs: `../logs/dmesg-v11.txt`, `../logs/logcat-v11.txt`.
+## Notes
 
-## Open questions
-- Why charger type stays unknown (PMIC MT6323 BC1.2 + BQ24296, both also on douglas): needs a full dmesg → adb first.
-- Android 6 stock userspace on this kernel: what blocks after mount (surfaceflinger / HAL ABI?) → logcat once adb works.
+- adbd cannot go root (Acer user build); debug access uses `/adb_keys` in the ramdisk (see `ramdisk-debug/`).
+- Stock Mali kernel driver is r7p0-02rel0, the one built here (the tree also has r20p0, unused).
