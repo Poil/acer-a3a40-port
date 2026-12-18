@@ -59,11 +59,16 @@ Build and install steps: [build/README.md](../build/README.md).
 | Bluetooth | "No Bluetooth Address", then crash in `parse_read_local_extended_features_response` | no Amazon idme; MTK controller quirk | address from the nvram BT_Addr record; mt8163-common patches applied |
 | mediaserver | crash loop ("stack corruption detected") | camera blobs vs `-fstack-protector` | mt8163-common bionic patch |
 | Microphone | recorder freezes on stop; audio HAL crashes (Blisrc_Process, then StreamIn::getCapturePosition) | MTK HAL resampler crash; legacy HAL has no get_capture_position | capture policy 48 kHz stereo only (device tree); hardware/interfaces patch 0003 (common fork) |
+| Cameras: none found | every sensor power-on failed ("voltage_count = -22") | Fire power sequence powers a VCAMI2C supply this board lacks | `camera_project/a3a40`: stock Acer sequences, decoded from the stock kernel (kernel bad25d6e) |
+| Cameras: touch dead after boot | Elan gets one interrupt, then nothing | OV5670/OV5675 drivers probe write id 0x20 = 7-bit 0x10, the touch controller on the same I2C bus | probe 0x6c only (kernel b1e04517) |
+| Front camera missing | GC2365 never searched | the Fire `libcameracustom` knows only GC2355/OV5648/OV5670 | Acer `libcameracustom` (vendor fork ce09c32) |
+| Front image upside down | 180 degrees | GC2365 driver header enabled H+V mirror | no mirror (kernel 9f7e24db) |
 | Android 6 + our kernel | system_server restart loop (WifiScanningService NPE) | Fire Wi-Fi driver vs Acer Android 6 HAL | none needed: Android 6 only |
 
 ### Status (LineageOS 17.1)
 
 Working: display, GPU (Mali r7p0), touch, audio playback, microphone, Wi-Fi, Bluetooth (scans devices),
-accelerometer and auto-rotation, charging and fuel gauge, adb, /data (52 GB),
+accelerometer and auto-rotation, rear and front cameras, charging and fuel gauge, adb, /data (52 GB),
 Google Play with MindTheGapps (optional build, `WITH_GAPPS=true`).
-Not working: cameras (0 found, issue #3), recovery menu. Untested: deep sleep / battery life.
+Cameras: rear OV5670 and front GC2365 (this unit; OV5675/GC2355 variants untested).
+Not working: recovery menu. Untested: deep sleep / battery life.
