@@ -14,6 +14,8 @@ if os.environ.get('RAMDISK_GZ'):
     ramdisk = None
 
 def mtk_hdr(payload, label):
+    if os.environ.get('MTK_HDR', '1') == '0':   # plain AOSP layout, no 512-byte MTK headers
+        return payload
     h = struct.pack('<II', 0x58881688, len(payload)) + label.ljust(32, b'\0')
     return h + b'\xff' * (512 - len(h)) + payload
 if ramdisk is None:
