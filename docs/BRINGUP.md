@@ -1,0 +1,41 @@
+# A3-A40 kernel bring-up log (2026-12-18)
+
+Base: mt8163-dev/android_kernel_amazon_mt8163 `lineage-17.1` (Fire HD 8 douglas, 3.18.19), local branch `a3a40`
+in `../tools/kernel`. Toolchain: LineageOS aarch64-linux-android-4.9. Build: `make O=out-a3a40 a3a40_defconfig && make O=out-a3a40 -j20` (~1 min).
+Boot image: `scratchpad/scripts/mkboot_mtk.py` rebuilds the stock layout (v0 header, 512-byte MTK `KERNEL`/`ROOTFS` headers,
+Image.gz + appended DTB, stock cmdline `bootopt=64S3,32N2,64N2`). Tested with `fastboot boot` only (RAM, nothing flashed).
+Logs: stock Android `/proc/last_kmsg` after a *warm* reset (ram_console, 64 KB at 0x44400000) → `../logs/last_kmsg-vN.txt`.
+
+| Image | Result | Root cause | Fix |
+|---|---|---|---|
+| v1–v3 | hang at 0.05 s, WDT reboot | `atag,devinfo`: Acer LK passes 50 words, Fire kernel expects 41 → reads data_size 0xffffffff → memory overwrite | `DEVINFO_MAX_SIZE 50` + clamp loop (`drivers/misc/mediatek/devinfo`) |
+| (v1) | log cut early | ram_console DRAM size 2 MB vs 64 KB reserved by Acer DT | `CONFIG_MTK_RAM_CONSOLE_DRAM_SIZE=0x10000` |
+| v4 | oops 0.42 s `stk3x1x_init` | Fire ALS/PS + BMA253 drivers, no such parts on A3-A40 | disable ALSPS/JSA1214, ACCELEROMETER/BMA253 |
+| v5 | oops 0.43 s `idme_get_dev_flags_value` (from accdet) | Amazon IDME node absent with Acer LK | NULL checks in `drivers/misc/idme.c` |
+| v6 | runs 209 s, init starts, no display update, no USB | `/system` not mounted: fstab `verify` needs dm-verity | `CONFIG_DM_VERITY=y` (+ `CONFIG_BACKLIGHT_SUPPORT_LP8557=y`) |
+| v7 | oops 7.3 s `mtk_wcn_consys_hw_init` (wmt_loader) | Acer consys node has 2 reg entries (MCU, TOPCKGEN), Fire driver wants MCU, AP_RGU, TOPCKGEN | patched DTB `dt/a3a40.dtb`: AP_RGU 0x10007000 added at index 1 |
+| v8 | runs, **kernel shows Acer logo** (display path OK), Android stuck, no USB | see v9 | |
+| v9 (debug ramdisk: ro.secure=0, adb at `on init`) | still no USB at all | `android_usb: enable 0->0 case - no usb cable`: musb only connects when `mt_get_charger_type()` == STANDARD_HOST; charger type never detected | v10: `CONFIG_POWER_EXT` (debug only) |
+| v10 | **USB enumerates** (0502:387b) but adb `unauthorized`: Acer user-build adbd ignores ro.adb.secure | | `/adb_keys` (host pubkey) in ramdisk |
+| v11 | **adb shell under our kernel** (uid shell, no root). surfaceflinger aborts `no suitable EGLConfig` / mali `DDK ... none of the GPUs matched` | `/dev/mali0` missing: `13040000.gpu` not bound to `mali` driver (mfg probed OK, DT/clocks match). Probe error lost: dmesg starts at 9 s (LOG_BUF_SHIFT=17) | v12: `CONFIG_LOG_BUF_SHIFT=21` |
+| v12 (LOG_BUF_SHIFT=21) | full dmesg: `mali: Unknown GPU ID 0`, `scpsys: Failed to power on domain mfg` | Acer DT scpsys `clocks = <clk26m, MM_SEL>`; Fire scpsys driver needs MFG_SEL as "mfg" clock | DT: scpsys `clocks = <0x6 0x46 0x6 0x43>` |
+| v13 | GPU up (mali-renderer), panic `primary_display_free_fb_buf` memset | LK logo framebuffer 0xbc600000 (32 MB) is outside the kernel memory map; Fire code frees it via `__va` | only free when `pfn_valid` (`videox/primary_display.c`) |
+| v14 | system_server runs, panic `mt65xx_led_set` → `i2c_smbus_read_byte_data(NULL)` | Acer DT `ti,lp8557-led` vs driver `ti,lp8557_led` → no client | add Acer compatible + NULL-safe I2C helpers (`leds/leds_drv.c`) |
+| v15 | **Android UI shown** (cryptfs "enter password"), audio beeps | keystore: `UREE_RegisterSharedmem ioctl ENOTTY`: Acer libtz_uree uses ioctl 'T' nr 6 (48-byte param = shm param + tag) | `MTEE_CMD_SHM_REG_WITH_TAG` → `tz_client_reg_sharedmem` (tag ignored) |
+| v16 | **Android 6 fully boots** on 3.18.19-a3a40: /data decrypted, `sys.boot_completed=1` | | |
+
+| v17 | **touchscreen works**, mapping validated (corners, centre, full swipe) | no Elan driver; vibr LDO off | new minimal driver `drivers/input/touchscreen/elan_a3a40.c` (no IAP/flash), DT `cap_touch@10` + `vtouch-supply = <vibr>` (2.8 V) |
+| v18 | **touch validated by user** (nav buttons, touch indicator under finger) | v17 mapping was wrong: Android display is landscape by default (`SurfaceOrientation 1`), touch must be reported in panel portrait frame | defaults `swap_xy=0 invert_x=1` |
+
+v17 status: display, GPU, audio card, touch, Wi-Fi iface (wlan0), USB/adb OK. Missing: sensors (0), cameras (0),
+battery/charger (debug `CONFIG_POWER_EXT`), Bluetooth untested.
+
+Other config: LCM `nt71397_wuxga_dsi_vdo_nt65902` (reconstructed driver), LCM 1920x1200, `CONFIG_ENABLE_BACKLIGHT_FACTOR` off
+(Amazon-only symbols).
+
+Stock Mali kernel driver = r7p0-02rel0 = the one built here (tree also has r20p0, unused). adbd cannot go root (user build).
+Logs: `../logs/dmesg-v11.txt`, `../logs/logcat-v11.txt`.
+
+## Open questions
+- Why charger type stays unknown (PMIC MT6323 BC1.2 + BQ24296, both also on douglas): needs a full dmesg → adb first.
+- Android 6 stock userspace on this kernel: what blocks after mount (surfaceflinger / HAL ABI?) → logcat once adb works.
