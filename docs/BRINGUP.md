@@ -72,3 +72,20 @@ accelerometer and auto-rotation, rear and front cameras, charging and fuel gauge
 Google Play with MindTheGapps (optional build, `WITH_GAPPS=true`).
 Cameras: rear OV5670 and front GC2365 (this unit; OV5675/GC2355 variants untested).
 Not working: recovery menu. Untested: deep sleep / battery life.
+
+### Recovery (in progress)
+
+- `adb reboot recovery` boots Android: the kernel's RTC recovery flag is not the one the Acer LK reads.
+  The LK does honour a `boot-recovery` command in the misc (`para`) partition, and refuses
+  `fastboot oem reboot-recovery` ("not support on security").
+- `fastboot boot` only takes the kernel from the downloaded image; the ramdisk comes from the boot
+  partition. A recovery cannot be tested that way.
+- Fixed so far: RD_LZMA in the kernel (LZMA recovery ramdisk), RECOVERY ramdisk header, six libraries
+  missing from the recovery ramdisk (init could not link: "Attempted to kill init! exitcode=0x100").
+- Still failing: with `boot-recovery` in `para`, the device loops (no USB, no last_kmsg).
+- **Getting out of a boot loop** without buttons: run `sudo python3 scripts/pl_fastboot.py` while the
+  device loops. It sends `FASTBOOT` to the preloader (reply `READYTOOBTSAF`), the LK starts in fastboot
+  mode, then restore `para` from the backup (`fastboot flash para para.bin`).
+- The Acer LK keeps only the first 100 characters of the boot image command line: parameters after
+  that (the `elan_a3a40.*` ones, `buildvariant`) never reach the kernel. The touch driver defaults are
+  what is in use.
