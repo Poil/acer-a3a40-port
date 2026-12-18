@@ -26,6 +26,7 @@ Logs: stock Android `/proc/last_kmsg` after a *warm* reset (ram_console, 64 KB a
 
 | v17 | **touchscreen works**, mapping validated (corners, centre, full swipe) | no Elan driver; vibr LDO off | new minimal driver `drivers/input/touchscreen/elan_a3a40.c` (no IAP/flash), DT `cap_touch@10` + `vtouch-supply = <vibr>` (2.8 V) |
 | v18 | **touch validated by user** (nav buttons, touch indicator under finger) | v17 mapping was wrong: Android display is landscape by default (`SurfaceOrientation 1`), touch must be reported in panel portrait frame | defaults `swap_xy=0 invert_x=1` |
+| v19 (a3a40_debug without POWER_EXT) | adb came up (USB detected), then power-off, black screen. Stock reported battery 2 % afterwards | charger driver never bound: Acer DT `ti,bq24296` vs driver `ti,bq24297` → `chargin_hw_init_done` false, no charger type. Power-off most likely the low-battery shutdown (battery drained during the POWER_EXT sessions) | bq24296 compatible + i2c id; retest at > 30 % with `scripts/boot-and-capture.sh` |
 
 v17 status: display, GPU, audio card, touch, Wi-Fi iface (wlan0), USB/adb OK. Missing: sensors (0), cameras (0),
 battery/charger (debug `CONFIG_POWER_EXT`), Bluetooth untested.
