@@ -43,3 +43,25 @@ Other config: LCM `nt71397_wuxga_dsi_vdo_nt65902` (reconstructed driver), LCM 19
 
 - adbd cannot go root (Acer user build); debug access uses `/adb_keys` in the ramdisk (see `ramdisk-debug/`).
 - Stock Mali kernel driver is r7p0-02rel0, the one built here (the tree also has r20p0, unused).
+
+## LineageOS 17.1 (Android 10)
+
+Installed with fastboot on 2026-12-18 (build `17.1-20261218-UNOFFICIAL-a3a40`, kernel `g70447850`).
+Build and install steps: [build/README.md](../build/README.md).
+
+| Step | Result | Cause | Fix |
+|---|---|---|---|
+| v23 kernel on stock Android 6 | charging stopped after ~20 min ("Battery ID disconnect") | Amazon multi battery profile reads a battery ID on AUXADC 1, wired differently here | `CONFIG_MTK_MULTI_BAT_PROFILE_SUPPORT` off (kernel 70447850) |
+| Boot image without MTK headers | boots, but the panel stays on the boot logo | the Acer LK needs the KERNEL/ROOTFS headers for the display | device `mkbootimg.mk` adds them; the OTA zip still lacks them, install with fastboot |
+| First LineageOS boot | boot animation forever, no USB | stock /data still encrypted; adb off by default | `fastboot erase userdata` + `formattable` /data; `persist.sys.usb.config=mtp,adb` + host key |
+| Recovery | never shows its menu (not understood yet) | amonet scripts of the Fire removed (`MT8163_NO_AMONET`) | open |
+| Touch | inverted | LineageOS uses the panel in its 1920x1200 frame at rotation 0 | cmdline `elan_a3a40.swap_xy=1 invert_x=0` |
+| Bluetooth | "No Bluetooth Address", then crash in `parse_read_local_extended_features_response` | no Amazon idme; MTK controller quirk | address from the nvram BT_Addr record; mt8163-common patches applied |
+| mediaserver | crash loop ("stack corruption detected") | camera blobs vs `-fstack-protector` | mt8163-common bionic patch |
+| Android 6 + our kernel | system_server restart loop (WifiScanningService NPE) | Fire Wi-Fi driver vs Acer Android 6 HAL | none needed: Android 6 only |
+
+### Status (LineageOS 17.1)
+
+Working: display, GPU (Mali r7p0), touch, Wi-Fi (connects), Bluetooth (on), accelerometer and auto-rotation,
+charging and fuel gauge, adb, /data (52 GB).
+Not working: cameras (0 found, issue #3), recovery menu. Untested: audio, suspend/resume, Bluetooth pairing.
