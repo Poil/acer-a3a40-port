@@ -9,7 +9,10 @@
    signature spoofing one (not applied here):
    for each repo in `bionic hardware/interfaces system/bt system/core frameworks/base`,
    `git apply --ignore-whitespace device/amazon/mt8163-common/patches/<repo>/*.patch`.
-5. Build: `build.sh` (full, `mka bacon`) or `build-img.sh systemimage bootimage recoveryimage`.
+5. Optional Google apps: clone MindTheGapps for Android 10
+   (`git clone -b qoppa https://gitlab.com/MindTheGapps/vendor_gapps vendor/gapps`)
+   and build with `-e WITH_GAPPS=true`. Adding them later needs a /data wipe.
+6. Build: `build.sh` (full, `mka bacon`) or `build-img.sh systemimage bootimage recoveryimage`.
    Optional: `-e A3A40_ADB_KEYS=/keys/adb_keys` (mounted) to authorize a host for adb.
 
 Install with fastboot, not with the OTA zip: the zip carries boot/recovery images

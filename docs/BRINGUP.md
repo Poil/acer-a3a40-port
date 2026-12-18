@@ -58,10 +58,12 @@ Build and install steps: [build/README.md](../build/README.md).
 | Touch | inverted | LineageOS uses the panel in its 1920x1200 frame at rotation 0 | cmdline `elan_a3a40.swap_xy=1 invert_x=0` |
 | Bluetooth | "No Bluetooth Address", then crash in `parse_read_local_extended_features_response` | no Amazon idme; MTK controller quirk | address from the nvram BT_Addr record; mt8163-common patches applied |
 | mediaserver | crash loop ("stack corruption detected") | camera blobs vs `-fstack-protector` | mt8163-common bionic patch |
+| Microphone | recorder freezes on stop; audio HAL crashes (Blisrc_Process, then StreamIn::getCapturePosition) | MTK HAL resampler crash; legacy HAL has no get_capture_position | capture policy 48 kHz stereo only (device tree); hardware/interfaces patch 0003 (common fork) |
 | Android 6 + our kernel | system_server restart loop (WifiScanningService NPE) | Fire Wi-Fi driver vs Acer Android 6 HAL | none needed: Android 6 only |
 
 ### Status (LineageOS 17.1)
 
-Working: display, GPU (Mali r7p0), touch, Wi-Fi (connects), Bluetooth (on), accelerometer and auto-rotation,
-charging and fuel gauge, adb, /data (52 GB).
-Not working: cameras (0 found, issue #3), recovery menu. Untested: audio, suspend/resume, Bluetooth pairing.
+Working: display, GPU (Mali r7p0), touch, audio playback, microphone, Wi-Fi, Bluetooth (scans devices),
+accelerometer and auto-rotation, charging and fuel gauge, adb, /data (52 GB),
+Google Play with MindTheGapps (optional build, `WITH_GAPPS=true`).
+Not working: cameras (0 found, issue #3), recovery menu. Untested: deep sleep / battery life.
