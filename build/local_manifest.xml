@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="mt8163-dev" fetch="https://github.com/mt8163-dev" />
+  <remote name="poil" fetch="https://github.com/Poil" />
+
+  <!-- MT8163 common device/vendor trees (Fire HD 8 2016 base) -->
+  <project path="device/amazon/mt8163-common" name="android_device_amazon_mt8163-common" revision="lineage-17.1" remote="mt8163-dev" />
+  <project path="device/amazon/douglas" name="android_device_amazon_douglas" revision="lineage-17.1" remote="mt8163-dev" />
+  <project path="vendor/amazon/mt8163-common" name="android_vendor_amazon_mt8163-common" revision="lineage-17.1" remote="mt8163-dev" />
+  <project path="vendor/amazon/douglas" name="android_vendor_amazon_douglas" revision="lineage-17.1" remote="mt8163-dev" />
+  <project path="hardware/mediatek" name="android_hardware_mediatek" revision="lineage-17.1" remote="mt8163-dev" />
+
+  <!-- Kernel ported to the Acer A3-A40 -->
+  <project path="kernel/acer/a3a40" name="android_kernel_amazon_mt8163" revision="a3a40" remote="poil" />
+</manifest>
