@@ -2067,6 +2067,11 @@
         };
         bat_meter {
             compatible = "mediatek,bat_meter";
+            vbat_channel_number = <0x6>;      /* MT6323 ISENSE: battery side of the BQ24296 power path */
+            isense_channel_number = <0x7>;    /* BATSNS */
+            vbattemp_channel_number = <0x5>;  /* BATON1 */
+            vcharger_channel_number = <0x4>;  /* VCDT */
+            swchr_power_path = <0x1>;
             r_bat_sense = <0x4>;
             r_i_sense = <0x4>;
             r_charger_1 = <0x14A>;

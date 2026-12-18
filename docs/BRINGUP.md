@@ -26,12 +26,13 @@ Logs: stock Android `/proc/last_kmsg` after a *warm* reset (ram_console, 64 KB a
 | v17 | **touchscreen driver works** (fw 0x1015 / id 0x0fcc, events), but taps land in the wrong place | no Elan driver; vibr LDO off | new minimal driver `drivers/input/touchscreen/elan_a3a40.c` (no IAP/flash), DT `cap_touch@10` + `vtouch-supply = <vibr>` (2.8 V) |
 | v18 | **touch validated by user** (nav buttons, touch indicator under finger) | v17 mapping was wrong: Android display is landscape by default (`SurfaceOrientation 1`), touch must be reported in panel portrait frame | defaults `swap_xy=0 invert_x=1` |
 | v19 (a3a40_debug without POWER_EXT) | adb came up (USB detected), then power-off, black screen. Stock reported battery 2 % afterwards | charger driver never bound: Acer DT `ti,bq24296` vs driver `ti,bq24297` → `chargin_hw_init_done` false, no charger type. Power-off most likely the low-battery shutdown (battery drained during the POWER_EXT sessions) | bq24296 compatible + i2c id; retest at > 30 % with `scripts/boot-and-capture.sh` |
+| v20 (no POWER_EXT) | **charging works**: BQ24296 bound, USB detected, status charging; SOC 7 % (stock 6 %), 3.88 V, 37 °C | v19 power-off: fuel gauge read 0 V / 0 °C because the Acer DT has no PMIC AUXADC channel numbers (stock kernel hardcoded them) → SOC 0 → low-battery shutdown | DT `bat_meter`: `vbat_channel_number=6` (ISENSE, power path) `isense=7` (BATSNS) `vbattemp=5` (BATON1) `vcharger=4` (VCDT) `swchr_power_path=1`, as on douglas/giza |
 
-## Status (v18)
+## Status (v20)
 
-Working: display, GPU, touch, audio card, USB/adb, /data decryption (stock Android 6 userspace).
-Not working yet: charger/battery (v18 still uses the debug `CONFIG_POWER_EXT`; v19 drops it), sensors (0), cameras (0).
-Untested: Wi-Fi connection (wlan0 exists), Bluetooth. Tracked in the GitHub issues of this repo.
+Working: display, GPU, touch, audio card, USB/adb, /data decryption, charger + fuel gauge (stock Android 6 userspace).
+Not working yet: sensors (0), cameras (0). Untested: Wi-Fi connection (wlan0 exists), Bluetooth, suspend/resume.
+Tracked in the GitHub issues of this repo.
 
 Other config: LCM `nt71397_wuxga_dsi_vdo_nt65902` (reconstructed driver), LCM 1920x1200, `CONFIG_ENABLE_BACKLIGHT_FACTOR` off
 (Amazon-only symbols).
