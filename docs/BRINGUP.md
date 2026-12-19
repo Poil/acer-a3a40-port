@@ -99,8 +99,16 @@ Not working: recovery menu. Untested: deep sleep / battery life.
 
 - The device tree has no `jeita_*_cv_voltage`: the JEITA CV was 0, the bq24297 clamped it to 3.5 V and
   a flat battery read as "Full" and never charged. The kernel now falls back to 4.2 V.
-- Still open: off-mode charging (KPOC) reboots into Android instead of staying off.
-- Still open: after a reboot, USB exposes MTP only (0e8d:2008), not adb, until USB debugging is toggled.
+- Off-mode charging (KPOC), fixed in kernel 13abfec2. Powering off with a charger attached makes LK boot
+  the kernel with boot mode 8 (`/sys/class/BOOT/BOOT/boot/boot_mode`). The battery meter probe appends
+  `androidboot.mode=charger` to `saved_command_line`, but `/proc/cmdline` (what init reads) was copied
+  earlier, at fs_initcall. So Android booted normally while the USB gadget stayed in its KPOC setup:
+  MTP only, 0e8d:2008, `functions` stuck at `mtp`, no adb over USB.
+  `fs/proc/cmdline.c` now takes its copy again at late_initcall_sync, and `mt_boot_common.c` appends the
+  mode itself if nothing did. With the fix the charger animation stays on, and a long press on power
+  boots Android with boot mode 0 and adb over USB.
+- `adb reboot -p` is a reboot with the argument `-p`, not a power off. Use `adb shell reboot -p`.
+- Wi-Fi sometimes stops after screen-off suspend: scans come back empty until Wi-Fi is toggled. Still open.
 
 ### Before publishing an image
 
