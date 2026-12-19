@@ -127,3 +127,18 @@ Recovery works (menu, adb). Untested: deep sleep / battery life.
 
 - Build without `A3A40_ADB_KEYS` (no adb key baked in) and with adb disabled by default.
 - `persist.adb.tcp.port` was set by hand on the development tablet only; it is in no image.
+
+## Wi-Fi lost after sleep (2026-12-19)
+
+On battery, after the screen had been off for a while, Wi-Fi was disconnected and every scan
+came back empty (`wificond: Unexpected empty scan result!`) until Wi-Fi was toggled off and on.
+On USB the tablet never suspends, so the bug only showed on battery.
+
+Cause: Android never configures WoWLAN, and without a WoWLAN config cfg80211's `wiphy_suspend()`
+calls `cfg80211_leave_all()`: every suspend disconnected the link
+(`CTRL-EVENT-DISCONNECTED ... locally_generated=1` right after `PM: suspend entry`), and the
+MediaTek firmware did not scan properly again after resume.
+
+Fix (kernel 97d1411f): the driver gives its wiphy a default WoWLAN config (`any`), so the link
+stays up across suspend and the driver's own suspend handling applies. Verified: 12 suspend
+cycles on battery, no disconnection.
