@@ -87,5 +87,22 @@ Not working: recovery menu. Untested: deep sleep / battery life.
   device loops. It sends `FASTBOOT` to the preloader (reply `READYTOOBTSAF`), the LK starts in fastboot
   mode, then restore `para` from the backup (`fastboot flash para para.bin`).
 - The Acer LK keeps only the first 100 characters of the boot image command line: parameters after
-  that (the `elan_a3a40.*` ones, `buildvariant`) never reach the kernel. The touch driver defaults are
-  what is in use.
+  that (the `elan_a3a40.*` ones, `buildvariant`) never reach the kernel. The touch axis mapping is now
+  the driver default (swap_xy=1, invert_x=0).
+- Probable cause of the recovery crash: the ramdisk is loaded at 0x44000000 and `ram_console` is
+  reserved at 0x44400000. Any ramdisk over 4 MiB overlaps it (the recovery one is 4.4 MiB). With the
+  ramdisk at 0x45000000 the recovery runs about 75 s instead of 19 s, still without display or USB.
+- The LK refuses fastboot when the battery is low ("low power, need battery charging"), and then also
+  ignores the preloader FASTBOOT handshake. Charge before testing.
+
+### Charging
+
+- The device tree has no `jeita_*_cv_voltage`: the JEITA CV was 0, the bq24297 clamped it to 3.5 V and
+  a flat battery read as "Full" and never charged. The kernel now falls back to 4.2 V.
+- Still open: off-mode charging (KPOC) reboots into Android instead of staying off.
+- Still open: after a reboot, USB exposes MTP only (0e8d:2008), not adb, until USB debugging is toggled.
+
+### Before publishing an image
+
+- Build without `A3A40_ADB_KEYS` (no adb key baked in) and with adb disabled by default.
+- `persist.adb.tcp.port` was set by hand on the development tablet only; it is in no image.
