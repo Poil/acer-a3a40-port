@@ -54,8 +54,8 @@ Build and install steps: [build/README.md](../build/README.md).
 | v23 kernel on stock Android 6 | charging stopped after ~20 min ("Battery ID disconnect") | Amazon multi battery profile reads a battery ID on AUXADC 1, wired differently here | `CONFIG_MTK_MULTI_BAT_PROFILE_SUPPORT` off (kernel 70447850) |
 | Boot image without MTK headers | boots, but the panel stays on the boot logo | the Acer LK needs the KERNEL/ROOTFS headers for the display | device `mkbootimg.mk` adds them; the OTA zip still lacks them, install with fastboot |
 | First LineageOS boot | boot animation forever, no USB | stock /data still encrypted; adb off by default | `fastboot erase userdata` + `formattable` /data; `persist.sys.usb.config=mtp,adb` + host key |
-| Recovery | never shows its menu (not understood yet) | amonet scripts of the Fire removed (`MT8163_NO_AMONET`) | open |
-| Touch | inverted | LineageOS uses the panel in its 1920x1200 frame at rotation 0 | cmdline `elan_a3a40.swap_xy=1 invert_x=0` |
+| Recovery | boot loop, LK hang or no menu | linker shims missing from the ramdisk; ramdisk over 4 MiB overwritten by ram_console | shims `.recovery`, stripped lzma -9 ramdisk, tags at 0x4e000000 (device f6e9be0) |
+| Touch | inverted | LineageOS uses the panel in its 1920x1200 frame at rotation 0 | driver defaults swap_xy=1 invert_x=0 (the LK truncates the cmdline) |
 | Bluetooth | "No Bluetooth Address", then crash in `parse_read_local_extended_features_response` | no Amazon idme; MTK controller quirk | address from the nvram BT_Addr record; mt8163-common patches applied |
 | mediaserver | crash loop ("stack corruption detected") | camera blobs vs `-fstack-protector` | mt8163-common bionic patch |
 | Microphone | recorder freezes on stop; audio HAL crashes (Blisrc_Process, then StreamIn::getCapturePosition) | MTK HAL resampler crash; legacy HAL has no get_capture_position | capture policy 48 kHz stereo only (device tree); hardware/interfaces patch 0003 (common fork) |
@@ -71,9 +71,9 @@ Working: display, GPU (Mali r7p0), touch, audio playback, microphone, Wi-Fi, Blu
 accelerometer and auto-rotation, rear and front cameras, charging and fuel gauge, adb, /data (52 GB),
 Google Play with MindTheGapps (optional build, `WITH_GAPPS=true`).
 Cameras: rear OV5670 and front GC2365 (this unit; OV5675/GC2355 variants untested).
-Not working: recovery menu. Untested: deep sleep / battery life.
+Recovery works (menu, adb). Untested: deep sleep / battery life.
 
-### Recovery (in progress)
+### Recovery (working since 2026-12-19)
 
 - `adb reboot recovery` boots Android: the kernel's RTC recovery flag is not the one the Acer LK reads.
   The LK does honour a `boot-recovery` command in the misc (`para`) partition, and refuses
@@ -82,16 +82,29 @@ Not working: recovery menu. Untested: deep sleep / battery life.
   partition. A recovery cannot be tested that way.
 - Fixed so far: RD_LZMA in the kernel (LZMA recovery ramdisk), RECOVERY ramdisk header, six libraries
   missing from the recovery ramdisk (init could not link: "Attempted to kill init! exitcode=0x100").
-- Still failing: with `boot-recovery` in `para`, the device loops (no USB, no last_kmsg).
+- What finally made it boot (device f6e9be0, common 15bfc0f):
+  - The common tree's `TARGET_LD_SHIM_LIBS` also applies in recovery: loading libc, liblog,
+    libbase or libcutils pulls in `libshim_pthread/log/base/atomic.so`. None were in the
+    recovery ramdisk, so every binary (init first) died with `CANNOT LINK EXECUTABLE`, and init
+    exiting with code 1 made the kernel panic. Found by unpacking the ramdisk on the running
+    tablet and running its binaries in a chroot (with /proc and /dev mounted).
+  - The ramdisk must end before 0x44400000 (ram_console). Stripping the symbol tables bionic keeps
+    in linker64 and libc, plus `lzma -9`, brings it from 4.4 to 4.0 MiB. The build fails if it is over.
+  - Device tree (tags) at 0x4e000000 and ramdisk at 0x44000000, as in the stock recovery. Moving the
+    ramdisk to 0x45000000 instead made the LK hang on the "will boot in 5 seconds" screen.
+  - `ro.adb.nonblocking_ffs=0` in recovery too, or adb enumerates (18d1:d001) but stays offline.
+- Bisection that pointed at the ramdisk rather than the kernel: the stock Acer recovery boots; our
+  kernel with the stock recovery ramdisk and header boots too.
+- With the ramdisk no longer overlapping ram_console, `/proc/last_kmsg` after a failed recovery boot
+  shows its log. The `quiet` cmdline keeps the early boot within its 64 KiB.
+- To enter recovery: write a `boot-recovery` BCB at the start of `para`. LineageOS recovery clears it
+  on "Reboot system now".
 - **Getting out of a boot loop** without buttons: run `sudo python3 scripts/pl_fastboot.py` while the
   device loops. It sends `FASTBOOT` to the preloader (reply `READYTOOBTSAF`), the LK starts in fastboot
   mode, then restore `para` from the backup (`fastboot flash para para.bin`).
 - The Acer LK keeps only the first 100 characters of the boot image command line: parameters after
   that (the `elan_a3a40.*` ones, `buildvariant`) never reach the kernel. The touch axis mapping is now
   the driver default (swap_xy=1, invert_x=0).
-- Probable cause of the recovery crash: the ramdisk is loaded at 0x44000000 and `ram_console` is
-  reserved at 0x44400000. Any ramdisk over 4 MiB overlaps it (the recovery one is 4.4 MiB). With the
-  ramdisk at 0x45000000 the recovery runs about 75 s instead of 19 s, still without display or USB.
 - The LK refuses fastboot when the battery is low ("low power, need battery charging"), and then also
   ignores the preloader FASTBOOT handshake. Charge before testing.
 
