@@ -121,7 +121,7 @@ Recovery works (menu, adb). Untested: deep sleep / battery life.
   mode itself if nothing did. With the fix the charger animation stays on, and a long press on power
   boots Android with boot mode 0 and adb over USB.
 - `adb reboot -p` is a reboot with the argument `-p`, not a power off. Use `adb shell reboot -p`.
-- Wi-Fi sometimes stops after screen-off suspend: scans come back empty until Wi-Fi is toggled. Still open.
+- Wi-Fi sometimes stops after screen-off suspend: scans come back empty until Wi-Fi is toggled. Fixed, see below.
 
 ### Before publishing an image
 
@@ -142,3 +142,33 @@ MediaTek firmware did not scan properly again after resume.
 Fix (kernel 97d1411f): the driver gives its wiphy a default WoWLAN config (`any`), so the link
 stays up across suspend and the driver's own suspend handling applies. Verified: 12 suspend
 cycles on battery, no disconnection.
+
+## Wi-Fi stuck after connecting, or finding no network after a disconnection (2026-12-20)
+
+Two symptoms remained after the WoWLAN fix, both from the same trigger. Right after a connection,
+wpa_supplicant sends ANQP (GAS) queries to the other APs of the network, which asks the driver to
+remain on their channel (here channel 36, or the other 2.4 GHz AP on channel 1).
+
+1. Scans failing with "device busy". If the AIS join timer fired during that remain-on-channel,
+   `aisFsmRunEventJoinTimeout()` released the channel but never set `fgIsInfraChannelFinished`.
+   Back in NORMAL_TR every scan request was then pended forever, cfg80211 kept its scan open and
+   wificond got `NL80211_CMD_TRIGGER_SCAN failed: Device or resource busy` on every attempt.
+   Seen on 2 boots out of 2. Fix (kernel 3bc57226): set the flag in every AIS state.
+
+2. No network found after a disconnection. While connected, the firmware never grants another
+   channel: the request is aborted ungranted (`ChReq net=0 ... c=36`, then `ChAbort` without
+   `ChGrant`). From then on every scan sweeps for about 9 s instead of 0.6 s and passes no beacon
+   or probe response to the host (the driver only re-reports its cache, with empty frames). It does
+   not show while connected; after the next disconnection (AP restart, distance, suspend...) every
+   scan comes back empty and Wi-Fi never reconnects until it is toggled, which reloads the firmware.
+   In every log, each connection followed by an ungranted request was followed by a failed
+   reconnection, and no other connection was.
+   Fix (kernel d0dd62ea): `mtk_cfg80211_remain_on_channel()` returns -EBUSY when connected on another
+   channel, so only the ANQP query fails. Verified: 6 runs of fresh connection, forced disconnection
+   and 30 s screen off; the request was refused 7 times, no slow scan, reconnection in 1-2 s every
+   time (before: no reconnection in 2 runs out of 2).
+
+Dead ends: the firmware "system suspend" notification (`CMD_ID_SET_SYSTEM_SUSPEND`, sent whenever
+the ARP filter cannot be set) looked suspicious, but removing it changed nothing in a control run.
+The Wi-Fi firmware is the stock Acer `WIFI_RAM_CODE_8163`; newer builds exist (other MT8163
+tablets) but were not needed.

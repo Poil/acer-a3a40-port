@@ -6,7 +6,7 @@ Bring-up of a newer Linux/Android stack on the Acer Iconia Tab 10 A3-A40
 The kernel is the Fire HD 8 2016 (`douglas`) LineageOS 17.1 kernel, adapted to the Acer board:
 [Poil/android_kernel_amazon_mt8163, branch `a3a40`](https://github.com/Poil/android_kernel_amazon_mt8163/tree/a3a40).
 
-**Download:** [LineageOS 17.1 (Android 10), 2026-12-19](https://github.com/Poil/acer-a3a40-port/releases/tag/lineage-17.1-20261219):
+**Download:** [LineageOS 17.1 (Android 10), 2026-12-20](https://github.com/Poil/acer-a3a40-port/releases/tag/lineage-17.1-20261220):
 install steps, working features and known issues are in the release notes.
 
 LineageOS 17.1 works: display, touch, rotation, Wi-Fi (also across sleep), Bluetooth, audio,
